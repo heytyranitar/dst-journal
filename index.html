@@ -31,16 +31,129 @@ dialog{background-color:var(--paper);color:inherit;border:3px solid #372515;widt
 .options .pic{width:42px}.options{padding:1px 9px;top:15px}.foot #help{font-weight:bold}
 @media(max-width:760px){.options{top:0}.options .pic{width:31px}.foot #help{font-weight:normal}}
 @media(min-width:761px) and (max-width:1100px){.options,.season{background:var(--paper);border-radius:6px}}
+
+.modes{display:flex;justify-content:center;margin:0 auto 12px;width:fit-content;max-width:100%;border:2px solid #38281d;border-radius:4px 7px 3px 6px;background:var(--paper);box-shadow:1px 2px #38281d;overflow:hidden}
+.modes button{padding:7px 16px 4px;font:1.14rem/1.35 Eczar,Georgia;min-height:42px}
+.modes button[aria-pressed=true]{background:var(--accent);color:var(--paper)}
+.modes button:focus-visible{outline-offset:-4px}
+.modes button[aria-pressed=true]:focus-visible{outline-color:white}
+.explore .who h3{font-size:clamp(1.3rem,2.2vw,1.72rem);text-wrap:balance}
+#clue{max-width:540px;text-wrap:pretty;font-size:1rem}
+.foot #help{min-height:42px}
+@media(max-width:760px){.modes button{padding-inline:11px;font-size:1.03rem}.goal h2{padding:0 10px;text-wrap:balance}}
 </style>
 <svg width="0" height="0" style="position:absolute"><filter id="rough"><feTurbulence baseFrequency=".07 .19" numOctaves="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3"/></filter></svg>
 <div id="woods"></div><main>
 <header><div class="eyebrow">Don’t Starve Together</div><h1>Survival Journal</h1><div class="season" id="season"></div>
 <button class="options" onclick="cook()"><i class="pic pot"></i>Recipes</button></header>
+<div class="modes" role="group" aria-label="Guide style"><button id="exp" onclick="mode(false)" title="Shared goals and optional hints">Expedition</button><button id="plan" onclick="mode(true)" title="Step-by-step tasks for each player">Survival Plan</button></div>
 <nav aria-label="Choose days"><button id="prev" aria-label="Previous days" onclick="go(state.p-1)"><svg width="30" height="30" viewBox="0 0 30 30"><path d="M24 1L6 15 22 29 17 17 19 16 16 14Z"/></svg></button><button id="choose" onclick="picker()"></button><button id="next" aria-label="Next days" onclick="go(state.p+1)"><svg width="30" height="30" viewBox="0 0 30 30"><path d="M6 1L24 15 8 29 13 17 11 16 14 14Z"/></svg></button></nav>
-<div class="book"><div class="spread paper"><div class="goal"><h2 id="goal"></h2></div><div class="players" id="players"></div><footer class="foot"><p id="tip" class="tip"></p><button id="help" onclick="explain()"></button></footer></div></div>
+<div class="book"><div class="spread paper"><div class="goal"><h2 id="goal"></h2></div><div class="players" id="players"></div><footer class="foot"><p id="tip" class="tip"></p><button id="help" onclick="explain()"></button><p id="clue" hidden></p></footer></div></div>
 <div id="warning" hidden class="saved">Storage unavailable. Download a copy to keep your progress.</div></main>
 <dialog id="modal" class="paper" aria-labelledby="heading"><button class="close" aria-label="Close" onclick="modal.close()">×</button><h2 id="heading"></h2><div id="inside"></div></dialog>
 <script id="snapshot" type="application/json">null</script><script>
+const expedition=[
+["Find your footing","First night","On the trail",
+"Gather loose flint and twigs for tools, and grass for light.",
+"Chop firewood and cook Wigfrid’s starting Meat before nightfall.",
+"Mine stone for a permanent fire and find meat and berries for the first pot.",
+"Make sure the second traveler has tools and a light too.",
+"Look for gold while mining. Save some stone and wood for a workshop.",
+"Forage for Winona and set aside twigs and a torch for the kitchen.",
+"Wigfrid needs meaty food. Save Monster Meat for the Crock Pot.",
+"Look for yellow veins in boulders. If Wigfrid’s food runs low, try hunting by a pond."],
+["A place to call home","Hearth","Kitchen",
+"Choose a base near a road, beyond roaming spiders and beefalo.",
+"Build a permanent fire and leave a pile of fuel beside it.",
+"Turn a small piece of meat into a filling meal you can both eat.",
+"Set up a place at camp to prototype new tools.",
+"Find a safe way to make charcoal well away from your base.",
+"Build a cooking station that combines several ingredients.",
+"Keep fire away from forests and camp. Stick to one Monster Meat per pot.",
+"Try chopping a burnt tree. If dinner is urgent, finish the kitchen first and use a temporary fire."],
+["Bring the harvest home","Grass & game","Fruit & twigs",
+"Make a digging tool and find fertilizer for a grass patch.",
+"Replant and fertilize grass beside camp for easy harvesting.",
+"Find a source of meat and silk you can revisit without destroying it.",
+"Equip the second player to help transplant plants.",
+"Bring a source of berries and twigs back to your kitchen.",
+"Check which plants need help to bear fruit again.",
+"Transplanted grass and berry bushes need fertilizer. Saplings don’t.",
+"Pick before you dig. Try manure or spoiled food that has turned to rot. A nearby spider den can feed you for days."],
+["Expand the workshop","Forest & marsh","Stone & gold",
+"Turn logs into boards for a workshop upgrade.",
+"Stock the workshop with boards and save silk for catching a bird.",
+"Scout the marsh edges for material you can turn into paper.",
+"Mine gold and refine stone for the next crafting station.",
+"Combine your supplies to unlock more advanced crafting.",
+"If you find a gear, give your food a longer shelf life.",
+"Watch for tentacles near reeds. A fridge can wait if gears are scarce.",
+"Look under Science for the Alchemy Engine. Its electrical parts use some of your stone. Save the paper to craft a Birdcage."],
+["Food that heals","A feathered guest","Field medicine",
+"Gather paper, gold and seeds for a bird’s home.",
+"Build a place to keep a bird near the kitchen.",
+"Catch a bird and settle it in. If the swamp is too far, try drying meat instead.",
+"Gather meat, a vegetable and a little fruit for a healing meal.",
+"See what a caged bird gives you in exchange for meat.",
+"Put aside something you can both eat to recover from a fight.",
+"Use regular Meat for healing Jerky. Monster Jerky still costs health.",
+"Bait a trap with a seed and step away. Try cooking the bird’s gift with meat and a vegetable. No bird yet? Spider Glands also heal."],
+["Carry warmth with you","Insulation","Stored heat",
+"Find a way to collect wool without fighting the herd. Bring firewood home.",
+"Make warm headwear for both of you.",
+"Meet by a well-fed fire and check the first traveler’s gear.",
+"Mine supplies for portable heat and save your worn tools.",
+"Make a reusable source of warmth for each traveler.",
+"Check the second traveler has both insulation and a way to carry heat.",
+"Bring light near sleeping beefalo. Leave if the herd turns aggressive.",
+"Try a Razor after dark. Look for a recipe that uses a pickaxe, then watch what happens to your new stones beside the fire."],
+["One last autumn harvest","Winter stores","Ready to leave",
+"Harvest grass and twigs without digging up your plants.",
+"Fill any gaps in your reserves and pack fuel for emergency fires.",
+"Gather meat for the first trip after the frost.",
+"Pick the last berries and cook enough to skip a hunting trip.",
+"Set aside healing food, warm hats and a light for each of you.",
+"Heat your stones before heading out together.",
+"Grass, saplings and berry bushes stop regrowing in winter.",
+"Imagine spending a night away from camp. Can each of you make light, start a fire and eat without gathering anything?"],
+["Make winter feed you","Out on the ice","Back at camp",
+"Pack a mining tool, heat and fuel for a trip away from camp.",
+"Find a winter ingredient you can mine in bulk.",
+"Bring your haul home and store it or use it while it lasts.",
+"Collect a little meat close to home for the next few meals.",
+"Try using ice where you used berries before.",
+"Cook ahead until you can spend tomorrow doing something else.",
+"Ice keeps indefinitely in an Ice Box. Reheat your stones before you freeze.",
+"Follow the pengulls or revisit rocky ground. One piece of meat can stretch across a whole pot if you fill the rest with ice."],
+["A day of your own","Pick a destination","The way home",
+"Choose a place you’re both curious about. The elusive goats are one option.",
+"Take food, light and warmth. Keep the herd alive if you find goats.",
+"Bring home meat for recovery food and preserve any surplus.",
+"Pack heat and fuel. Look for something to restore sanity along the way.",
+"Agree on a wide, open meeting spot far from camp for a winter emergency.",
+"Prepare healing supplies for both of you before the growls begin.",
+"Leave at least one Volt Goat alive. Wear armor to pick cactus.",
+"Goats live in the desert with the oasis. Lava pools mean you found the other desert. Cooked cactus helps Winona, while regular Jerky suits both."],
+["When the woods growl","Stay together","Stay warm",
+"Check your armor and split the healing supplies.",
+"Lead the danger away from camp together when you hear growling.",
+"Find the safe distance to retreat before each icy strike.",
+"Bring enough light and fuel to stay outside through the night.",
+"Set up warmth at your meeting spot and ready any defenses.",
+"Give each other space to retreat and heal.",
+"Back out of range. Circling behind Deerclops can still get you frozen.",
+"Listen for the warning even if the day differs. Wait for the ice to clear before closing in. Check helmet durability during breaks."],
+["Before the thaw","Winter spoils","Spring shelter",
+"Check whether the giant’s loot can keep one of you dry.",
+"If you have cold storage, stock it before the ice melts.",
+"Replenish grass and twigs while your plants are dormant.",
+"Make sure everyone still missing rain gear has cover.",
+"Protect the kitchen and nearby plants from lightning.",
+"Restock firewood and save seeds if you want a spring garden.",
+"Check rain protection for both players, even if you missed Deerclops.",
+"Look for an umbrella recipe that uses Pig Skin. A water-resistant hat helps too. Tumbleweeds can refill your basic supplies."]
+]
+
 const stages=[
  [
   "1–3",
@@ -55,7 +168,7 @@ const stages=[
    "Mine 1 gold from a streaked boulder and 13 rocks from any boulders. Chop 4 logs for the Science Machine.",
    "Eat berries and carrots as you explore. Save 6 extra twigs for the Crock Pot and a torch for making charcoal."
   ],
-  "Running low on Meat? Cook Frog Legs over a fire.",
+  "Wigfrid needs meaty food. Cook Frog Legs and save Monster Meat for the pot.",
   "Opening supplies & food",
   "Each player • Pick 3 flint, 5 twigs and 2 grass for one axe, pickaxe and torch. Get another 2 grass and 2 twigs per spare torch. Make light before dark.",
   "Wigfrid • Collect 4 logs plus fuel and 3 more grass. Spend 2 logs and 3 grass on a temporary campfire. Save 2 logs for the permanent Fire Pit. Collect extra logs for fuel.",
@@ -226,7 +339,7 @@ const stages=[
    "At the fight spot, light the campfire for warmth. Fuel any catapults you already have there.",
    "Keep Pierogi or Spider Glands handy. Move away from Deerclops before you heal."
   ],
-  "The growls are your cue. The exact night can vary.",
+  "Move out of range, even behind Deerclops. The exact night can vary.",
   "What if we missed a step?",
   "No fight spot yet? Move together to open ground away from camp when you hear the growls. Stay clear of your kitchen and plants.",
   "No Pierogi? Use Spider Glands directly or eat regular Jerky. Wear your protective helmet during the fight and watch its durability."
@@ -256,22 +369,41 @@ let state=snapshot||fresh();try{const saved=JSON.parse(localStorage.getItem(key)
 function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch{$('warning').hidden=false}}
 function total(p,i){return stages[p][2+i].filter((_,j)=>state.done[[p,i,j]]).length}
 function count(i){$('n'+i).textContent=total(state.p,i)+' of 3 done'}
-function explain(){let a=stages[state.p];show(a[5],a.slice(6).map(t=>'<p>'+t.replace(/^(.+?) • /,'<strong>$1</strong><br>')+'</p>').join(''))}
-function draw(){$('help').textContent=stages[state.p][5];let p=state.p,[days,title,a,b,tip]=stages[p],cold=p>=7;document.body.classList.toggle('winter',cold)
+function mode(plan){state.plan=plan;save();draw()}
+function explain(){
+if(!state.plan){
+const clue=$('clue');clue.hidden=!clue.hidden
+$('help').setAttribute('aria-expanded',String(!clue.hidden))
+$('help').textContent=clue.hidden?'Show field hint':'Hide field hint'
+if(!clue.hidden)clue.scrollIntoView({block:'nearest'})
+return
+}
+let a=stages[state.p];show(a[5],a.slice(6).map(t=>'<p>'+t.replace(/^(.+?) • /,'<strong>$1</strong><br>')+'</p>').join(''))}
+function draw(){let p=state.p,[days,title,a,b,tip]=stages[p],cold=p>=7;document.body.classList.toggle('winter',cold)
+const e=expedition[p], plan=!!state.plan, help=$('help')
+document.body.classList.toggle('explore',!plan)
+$('exp').setAttribute('aria-pressed',String(!plan))
+$('plan').setAttribute('aria-pressed',String(plan))
+$('clue').hidden=true
+$('clue').textContent=e[10]
+help.textContent=plan?stages[p][5]:'Show field hint'
+help.setAttribute('aria-controls',plan?'modal':'clue')
+if(plan){help.removeAttribute('aria-expanded')}
+else{help.setAttribute('aria-expanded','false');title=e[0];a=e.slice(3,6);b=e.slice(6,9);tip=e[9]}
 $('season').innerHTML=cold?'❄ Winter':'<svg width="27" height="30" viewBox="0 0 28 30"><path fill="#a44516" stroke="#52290d" d="M6 24L2 14l5 1L6 5l6 4 9-8-1 9 6-1-5 8 4 2-11 5z"/><path stroke="#44210d" stroke-width="1.6" fill="none" d="M1 29L18 7M9 21l1-9M12 17l7-2"/></svg>Autumn'
 $('choose').innerHTML='Days '+days+' <svg width="16" height="14" viewBox="0 0 16 14"><path fill="currentColor" d="M1 2L8 7 15 2 8 12Z"/></svg>'
 $('prev').disabled=p===0;$('next').disabled=p===stages.length-1;$('goal').textContent=title;$('tip').textContent=tip
-$('players').innerHTML=[a,b].map((list,i)=>'<article><div class="who"><i class="pic '+(i?'win':'')+'"></i><div><h3>'+(i?'Winona':'Wigfrid')+'</h3><div aria-live="polite" class="count" id="n'+i+'"></div></div></div>'+list.map((job,j)=>'<label class="job"><input type="checkbox" '+(state.done[[p,i,j]]?'checked':'')+' onchange="state.done[this.value]=this.checked;save();count('+i+')" value="'+[p,i,j]+'"><span>'+job+'</span></label>').join('')+'</article>').join('');count(0);count(1)}
+$('players').innerHTML=[a,b].map((list,i)=>'<article><div class="who"><i class="pic '+(i?'win':'')+'"></i><div><h3>'+(plan?(i?'Winona':'Wigfrid'):e[i+1])+'</h3><div aria-live="polite" class="count" id="n'+i+'"></div></div></div>'+list.map((job,j)=>'<label class="job"><input type="checkbox" '+(state.done[[p,i,j]]?'checked':'')+' onchange="state.done[this.value]=this.checked;save();count('+i+')" value="'+[p,i,j]+'"><span>'+job+'</span></label>').join('')+'</article>').join('');count(0);count(1)}
 function go(p){state.p=p;save();modal.close();draw()}
 function show(title,html){$('heading').textContent=title;$('inside').innerHTML=html;if(!modal.open)modal.showModal();modal.scrollTop=0}
 modal.onclick=e=>{if(e.target===modal&& !modal.matches(':hover'))modal.close()}
-function picker(){show('Choose your days',stages.map(([d,t],i)=>'<button class="entry '+(i===state.p?'current':'')+'" onclick="go('+i+')"><small style="float:right">'+(total(i,0)+total(i,1))+'/6</small>Days '+d+' &nbsp; '+t+'</button>').join('')+'<p><small>Default autumn start. Swap jobs freely. Whoever has the materials can craft shared recipes. Checks save in this browser.</small></p><button class="solid" onclick="downloadRun()">Download a copy</button><button class="entry danger" onclick="resetAsk()">Start a new run</button>')}
+function picker(){show('Choose your days',stages.map(([d,t],i)=>'<button class="entry '+(i===state.p?'current':'')+'" onclick="go('+i+')"><small style="float:right">'+(total(i,0)+total(i,1))+'/6</small>Days '+d+' &nbsp; '+(state.plan?t:expedition[i][0])+'</button>').join('')+'<p><small>Default autumn start. Swap jobs freely. Expedition gives shared goals. Survival Plan shows steps. Both use the same checks. Whoever has the materials can craft shared recipes. Checks save in this browser.</small></p><button class="solid" onclick="downloadRun()">Download a copy</button><button class="entry danger" onclick="resetAsk()">Start a new run</button>')}
 function detail(title,body){return '<details><summary>'+title+'</summary><p>'+body+'</p></details>'}
 function cook(){show('Recipes','<p>Before you have a pot, cook Wigfrid’s starting Meat or Frog Legs over a fire. Save Monster Meat for Meatballs.</p>'+[
 ['Meatballs','1 Monster Meat + 3 berries or 3 ice in a Crock Pot.','62.5 hunger, 3 health, 5 sanity'],
 ['Pierogi','1 Monster Meat + 1 egg + 1 carrot + 1 ice or berry in a Crock Pot.','37.5 hunger, 40 health, 5 sanity'],
 ['Jerky','Hang 1 regular Meat on a Drying Rack for about two days.','25 hunger, 20 health, 15 sanity']].map(([t,r,v])=>'<h3>'+t+'</h3>'+r+'<div class="stat">'+v+'</div>').join('')+detail('How do we get eggs?','Put a trapped bird in a Birdcage. Feed it 1 Monster Meat for an egg. Save another piece of Monster Meat for the Pierogi.')+detail('What if we’re low on sanity?','Wigfrid can fight ordinary spiders or eat Jerky. Winona can pick cactus while wearing armor and cook it for 15 sanity. Cacti still grow in winter.')+detail('No bird yet?','Use a Spider Gland directly for 8 health. Avoid eating Monster Jerky for healing.'))}
-function resetAsk(){show('Start over?','<p>This clears your checkmarks and returns you to day one.</p><button class="solid" onclick="picker()">Keep playing</button><button class="entry danger" onclick="state=fresh();go(0)">Clear this run</button>')}
+function resetAsk(){show('Start over?','<p>This clears your checkmarks and returns you to day one.</p><button class="solid" onclick="picker()">Keep playing</button><button class="entry danger" onclick="state={...fresh(),plan:state.plan};go(0)">Clear this run</button>')}
 function downloadRun(){const doc=document.documentElement.cloneNode(true);doc.querySelectorAll("script[src]").forEach(el=>el.remove());doc.querySelector('#snapshot').textContent=JSON.stringify({...state,id:Date.now()}).replaceAll('<','\\u003c');doc.querySelector('#modal').removeAttribute('open');doc.querySelector('#inside').replaceChildren();let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['<!doctype html>'+doc.outerHTML],{type:'text/html'}));a.download='Survival-Journal-'+stages[state.p][0]+'.html';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
 let tile=document.createElement('canvas');tile.width=tile.height=160;let ctx=tile.getContext('2d');for(let j=0;j<25600;j++){ctx.fillStyle='rgba(88,50,16,'+Math.random()*.074+')';ctx.fillRect(j%160,Math.floor(j/160),1,1)}document.documentElement.style.setProperty('--grain','url('+tile.toDataURL()+')');draw()
 </script><!-- Copyright 2014 The Eczar Project Authors (https://github.com/rosettatype/eczar)
